@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    id("io.sentry.android.gradle")
 }
 
 android {
@@ -16,6 +17,8 @@ android {
         versionCode = 320
         versionName = "3.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["sentryEnvironment"] = "debug"
+        manifestPlaceholders["sentryTracesSampleRate"] = "1.0"
     }
 
     buildTypes {
@@ -25,6 +28,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            manifestPlaceholders["sentryEnvironment"] = "production"
+            manifestPlaceholders["sentryTracesSampleRate"] = "0.1"
         }
     }
 

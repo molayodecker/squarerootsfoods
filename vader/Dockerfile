@@ -27,6 +27,7 @@ COPY priv priv
 COPY lib lib
 
 RUN mix compile
+RUN mix sentry.package_source_code
 
 COPY config/runtime.exs config/
 COPY rel rel

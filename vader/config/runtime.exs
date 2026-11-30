@@ -106,6 +106,26 @@ if config_env() == :dev do
   config :vader, Vader.Repo, database_config.("vader_dev")
 end
 
+if config_env() != :test do
+  config :sentry,
+    dsn:
+      System.get_env("SENTRY_DSN") ||
+        "https://4d488035992434cf57ac9bc5fa76ccfe@o4510878360731648.ingest.us.sentry.io/4512519350190080",
+    environment_name: config_env(),
+    enable_source_code_context: true,
+    root_source_code_paths: [File.cwd!()],
+    in_app_otp_apps: [:vader],
+    traces_sample_rate: if(config_env() == :prod, do: 0.1, else: 1.0),
+    release: System.get_env("SENTRY_RELEASE") || "vader@0.1.0",
+    logs: [level: :info, metadata: [:request_id]]
+
+  config :opentelemetry, span_processor: {Sentry.OpenTelemetry.SpanProcessor, []}
+  config :opentelemetry, sampler: {Sentry.OpenTelemetry.Sampler, []}
+
+  config :opentelemetry,
+    text_map_propagators: [:trace_context, :baggage, Sentry.OpenTelemetry.Propagator]
+end
+
 config :vader,
   paystack_secret: System.get_env("PAYSTACK_SECRET_KEY"),
   public_base_url: System.get_env("PUBLIC_BASE_URL") || "https://vader.fly.dev",
