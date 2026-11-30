@@ -49,6 +49,7 @@ defmodule Vader.Brands do
         |> put_value("image_url", brand.image_url)
         |> put_value("category", brand.category)
         |> put_name(brand)
+        |> put_sku(brand)
     end
   end
 
@@ -77,6 +78,19 @@ defmodule Vader.Brands do
       category: brand.category,
       image_url: brand.image_url
     }
+  end
+
+  defp put_sku(attrs, brand) do
+    case value(attrs, "sku") do
+      sku when is_binary(sku) and sku != "" ->
+        attrs
+
+      _ ->
+        case value(attrs, "lane") do
+          lane when lane in [nil, ""] -> attrs
+          lane -> put_value(attrs, "sku", "#{brand.slug}-#{lane}")
+        end
+    end
   end
 
   defp put_name(attrs, brand) do
