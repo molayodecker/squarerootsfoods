@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Set the CASH_ENABLED default on the Fly app that runs Vader.
+#
+# Fly reads this when the machine boots. The desk Settings page overrides it
+# after someone saves, and that change does not restart the app.
+#
+# Usage:
+#   bin/fly-cash on
+#   bin/fly-cash off
+#   bin/fly-cash off my-vader-app
+#
+# The app name is the second argument, or FLY_APP, or "vader".
+set -euo pipefail
+
+choice="${1:-}"
+case "$choice" in
+  on | true | 1) secret=true ;;
+  off | false | 0) secret=false ;;
+  *)
+    echo "Usage: bin/fly-cash on|off [app-name]" >&2
+    exit 1
+    ;;
+esac
+
+app="${2:-${FLY_APP:-vader}}"
+
+if ! command -v fly >/dev/null 2>&1 && ! command -v flyctl >/dev/null 2>&1; then
+  echo "Install flyctl and run fly auth login first." >&2
+  exit 1
+fi
+
+fly secrets set "CASH_ENABLED=${secret}" --app "$app"
+echo "CASH_ENABLED=${secret} is set on ${app}. Fly restarts the machine to load it."
+echo "Open Settings on the desk to turn cash on or off after that without another restart."

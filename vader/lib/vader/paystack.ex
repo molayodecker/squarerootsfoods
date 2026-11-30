@@ -6,7 +6,7 @@ defmodule Vader.Paystack do
   def demo?, do: secret() in [nil, ""]
 
   def public_base do
-    Application.get_env(:vader, :public_base_url, "http://127.0.0.1:8080")
+    Application.get_env(:vader, :public_base_url, "https://vader.fly.dev")
     |> to_string()
     |> String.trim_trailing("/")
   end

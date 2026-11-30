@@ -6,44 +6,18 @@ The Paystack secret never goes on the device. The cabinet asks this server to op
 
 ## Run the server
 
-The cabinet talks to the Phoenix API in `../vader`, not a server inside this folder.
-
-```bash
-cd vader
-mix phx.server
-```
-
-The emulator reaches the host at `http://10.0.2.2:8080`. A board on the LAN should use the computer's LAN address. Set that address in machine setup.
+The cabinet talks to Vader at `https://vader.fly.dev`, not a server inside this folder. Leave the server field blank on first launch and the app saves that address. The desk uses the same host.
 
 ## Scan the QR from a phone
 
-Point the phone camera at the QR on the emulator or cabinet screen. The phone has to open the address inside that code. The default `PUBLIC_BASE_URL` is `http://127.0.0.1:8080`, which only this computer can reach.
-
-Put the phone and the computer on the same Wi-Fi. Get this machine's LAN address:
-
-```bash
-ipconfig getifaddr en0
-```
-
-In `vader/.env`, set `PUBLIC_BASE_URL` to that address and restart the server:
-
-```bash
-PUBLIC_BASE_URL=http://192.168.1.42:8080
-```
-
-```bash
-cd vader
-mix phx.server
-```
-
-The server listens on every interface. If the phone cannot open the page, allow incoming connections for Erlang in the macOS firewall.
+Point the phone camera at the QR on the emulator or cabinet screen. The phone has to open the address inside that code. `PUBLIC_BASE_URL` is `https://vader.fly.dev`, which is the address Paystack and the phone already use.
 
 Start a sale and choose **Scan QR code**.
 
-- With no `PAYSTACK_SECRET_KEY`, the code opens `http://<lan-ip>:8080/pay/demo?reference=...`. Confirm on the phone. The kiosk sees that and continues.
+- With no `PAYSTACK_SECRET_KEY`, the code opens `https://vader.fly.dev/pay/demo?reference=...`. Confirm on the phone. The kiosk sees that and continues.
 - With Paystack test keys, the code opens Paystack's checkout. The phone needs internet for that page. `PUBLIC_BASE_URL` is the address Paystack sends the phone back to after payment.
 
-Before you scan, open `http://<lan-ip>:8080` in the phone's browser. If that page loads, the QR will too.
+Before you scan, open `https://vader.fly.dev` in the phone's browser. If that page loads, the QR will too.
 
 ## Build the cabinet app
 

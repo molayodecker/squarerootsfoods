@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8080";
+const apiBase = process.env.NEXT_PUBLIC_API_URL || "https://vader.fly.dev";
 
 type Machine = {
   id: number;
@@ -60,6 +60,14 @@ type Overview = {
 };
 type Payments = { provider: string; mode: "demo" | "live"; public_base_url: string };
 type CoilCheck = { lane: number; row: number; coil: number; result: string; detail: string };
+type CabinetInventory = {
+  ports: { path: string; present: boolean }[];
+  usb: { name: string; vendor_id: string; product_id: string; product: string; manufacturer: string }[];
+  links: { transport: string; up: boolean; name: string }[];
+  door_closed: boolean | null;
+  door_locked: boolean | null;
+  switches: { name: string; state: string }[];
+};
 type InstallReport = {
   id: number;
   machine_no: string | null;
@@ -78,6 +86,7 @@ type InstallReport = {
   empty: number;
   untested: number;
   checks: CoilCheck[];
+  inventory?: CabinetInventory;
   inserted_at: string;
 };
 
@@ -189,7 +198,7 @@ function NavButton({
 }
 
 function Login({ onReady }: { onReady: () => void }) {
-  const [email, setEmail] = useState("operator@localhost");
+  const [email, setEmail] = useState("sales@squarerootsfoods.com");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -727,6 +736,7 @@ function InstallPage({ onError }: { onError: (message: string | null) => void })
               {report.payment_lane ? ` on lane ${report.payment_lane}` : ""}
               {report.payment_reference ? ` · ${report.payment_reference}` : ""}
             </p>
+            <CabinetReading inventory={report.inventory} />
             <div className="mt-4 flex flex-wrap gap-2">
               {report.checks.map((check) => (
                 <span
@@ -742,6 +752,28 @@ function InstallPage({ onError }: { onError: (message: string | null) => void })
         ))}
       </div>
     </section>
+  );
+}
+
+function CabinetReading({ inventory }: { inventory?: CabinetInventory }) {
+  if (!inventory) return null;
+  const present = inventory.ports.filter((port) => port.present).map((port) => port.path);
+  const usb = inventory.usb.map((device) => device.product || device.manufacturer || device.name).filter(Boolean);
+  const links = inventory.links.map((link) => `${link.transport} ${link.up ? "up" : "down"}${link.name ? ` ${link.name}` : ""}`);
+  const door = [
+    inventory.door_closed == null ? "door not reported" : inventory.door_closed ? "door closed" : "door open",
+    inventory.door_locked == null ? "lock not reported" : inventory.door_locked ? "locked" : "unlocked",
+  ];
+  const switches = inventory.switches.map((reading) => `${reading.name}=${reading.state}`);
+  return (
+    <p className="mt-3 text-sm text-[#b8cfe8]">
+      Ports {present.length ? present.join(", ") : "none present"}
+      {" · "}USB {usb.length ? usb.join(", ") : "none"}
+      {" · "}Network {links.length ? links.join(", ") : "no link"}
+      {" · "}
+      {door.join(", ")}
+      {switches.length ? ` · ${switches.join(", ")}` : ""}
+    </p>
   );
 }
 

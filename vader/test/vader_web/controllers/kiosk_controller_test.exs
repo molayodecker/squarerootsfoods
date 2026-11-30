@@ -137,6 +137,63 @@ defmodule VaderWeb.KioskControllerTest do
     assert [%{"payment_status" => "success", "baud" => 38400, "status" => "saved"}] = json_response(conn, 200)["data"]
   end
 
+  test "a cabinet report keeps the hardware reading and drops anything else", %{conn: conn} do
+    conn =
+      post(conn, "/api/app/v1/machine/commission", %{
+        "machine_no" => "VM-TEST",
+        "board" => "vendele",
+        "rows" => 6,
+        "coils" => 10,
+        "inventory" => %{
+          "ports" => [
+            %{"path" => "/dev/ttyS1", "present" => true},
+            %{"path" => "/tmp/evil", "present" => true}
+          ],
+          "usb" => [
+            %{
+              "name" => "1-1",
+              "vendor_id" => "1a86",
+              "product_id" => "7523",
+              "product" => "USB Serial",
+              "manufacturer" => "QinHeng"
+            }
+          ],
+          "links" => [
+            %{"transport" => "ethernet", "up" => true, "name" => "eth0"},
+            %{"transport" => "vpn", "up" => true, "name" => "tun0"}
+          ],
+          "door_closed" => true,
+          "door_locked" => false,
+          "switches" => [
+            %{"name" => "door", "state" => "1"},
+            %{"name" => "lock", "state" => "0"}
+          ]
+        }
+      })
+
+    assert %{
+             "code" => 0,
+             "data" => %{
+               "inventory" => %{
+                 "ports" => [%{"path" => "/dev/ttyS1", "present" => true}],
+                 "usb" => [
+                   %{
+                     "name" => "1-1",
+                     "vendor_id" => "1a86",
+                     "product_id" => "7523",
+                     "product" => "USB Serial",
+                     "manufacturer" => "QinHeng"
+                   }
+                 ],
+                 "links" => [%{"transport" => "ethernet", "up" => true, "name" => "eth0"}],
+                 "door_closed" => true,
+                 "door_locked" => false,
+                 "switches" => [%{"name" => "door", "state" => "1"}, %{"name" => "lock", "state" => "0"}]
+               }
+             }
+           } = json_response(conn, 200)
+  end
+
   test "a paid order can be refunded from the desk", %{conn: conn, machine: machine} do
     {:ok, _} =
       Orders.create_order(%{

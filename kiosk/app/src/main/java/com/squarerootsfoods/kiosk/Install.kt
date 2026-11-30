@@ -1,5 +1,6 @@
 package com.squarerootsfoods.kiosk
 
+import com.squarerootsfoods.kiosk.vend.CabinetInventory
 import com.squarerootsfoods.kiosk.vend.PortChoice
 
 data class CoilCheck(
@@ -18,6 +19,7 @@ data class InstallUi(
     val baud: Int = 9600,
     val simulate: Boolean = true,
     val ports: List<PortChoice> = emptyList(),
+    val inventory: CabinetInventory = CabinetInventory(),
     val checks: List<CoilCheck> = emptyList(),
     val index: Int = 0,
     val busy: Boolean = false,
