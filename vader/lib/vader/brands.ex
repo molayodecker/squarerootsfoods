@@ -49,6 +49,7 @@ defmodule Vader.Brands do
         |> put_value("image_url", brand.image_url)
         |> put_value("category", brand.category)
         |> put_name(brand)
+        |> put_sku(brand)
     end
   end
 
@@ -77,6 +78,19 @@ defmodule Vader.Brands do
       category: brand.category,
       image_url: brand.image_url
     }
+  end
+
+  defp put_sku(attrs, brand) do
+    case value(attrs, "sku") do
+      sku when is_binary(sku) and sku != "" ->
+        attrs
+
+      _ ->
+        case Ecto.Type.cast(:integer, value(attrs, "lane")) do
+          {:ok, lane} when is_integer(lane) and lane > 0 -> put_value(attrs, "sku", "#{brand.slug}-#{lane}")
+          _ -> attrs
+        end
+    end
   end
 
   defp put_name(attrs, brand) do

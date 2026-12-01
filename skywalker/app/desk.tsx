@@ -373,20 +373,14 @@ function Machines({ onError }: { onError: (message: string | null) => void }) {
           ))}
         </tbody>
       </table>
-      {selected ? <LaneEditor machine={selected} onError={onError} /> : null}
+      {selected ? <LaneEditor key={selected.id} machine={selected} onError={onError} /> : null}
     </section>
   );
 }
 
 function LaneEditor({ machine, onError }: { machine: Machine; onError: (message: string | null) => void }) {
   const [goods, setGoods] = useState<Good[]>([]);
-  const [sku, setSku] = useState("");
-  const [name, setName] = useState("");
-  const [lane, setLane] = useState("1");
-  const [price, setPrice] = useState("200");
-  const [stock, setStock] = useState("8");
   const [brands, setBrands] = useState<Brand[]>([]);
-  const [brandSlug, setBrandSlug] = useState("");
 
   async function load() {
     const body = await call<{ data: Good[] }>(`/admin/api/goods?machine_id=${machine.id}`);
@@ -399,32 +393,6 @@ function LaneEditor({ machine, onError }: { machine: Machine; onError: (message:
       .then((body) => setBrands(body.data))
       .catch((reason) => onError(reason.message));
   }, [machine.id, onError]);
-
-  async function create(event: FormEvent) {
-    event.preventDefault();
-    onError(null);
-    try {
-      await call("/admin/api/goods", {
-        method: "POST",
-        body: JSON.stringify({
-          machine_id: machine.id,
-          sku,
-          name,
-          lane: Number(lane),
-          price_minor: Math.round(Number(price) * 100),
-          stock: Number(stock),
-          currency: machine.currency,
-          brand_slug: brandSlug,
-        }),
-      });
-      setSku("");
-      setName("");
-      setBrandSlug("");
-      await load();
-    } catch (reason) {
-      onError(reason instanceof Error ? reason.message : "Could not add the product");
-    }
-  }
 
   async function saveStock(good: Good, next: number) {
     onError(null);
@@ -442,42 +410,156 @@ function LaneEditor({ machine, onError }: { machine: Machine; onError: (message:
   return (
     <div className="mt-8">
       <h3 className="text-xl font-medium">Lanes on {machine.machine_no}</h3>
-      <form className="mt-3 flex flex-wrap items-center gap-2" onSubmit={create}>
+      <AddItemForm machines={[machine]} brands={brands} goods={goods} onError={onError} onAdded={load} />
+      <GoodsTable goods={goods} onStock={saveStock} />
+    </div>
+  );
+}
+
+function AddItemForm({
+  machines,
+  brands,
+  goods,
+  onError,
+  onAdded,
+}: {
+  machines: Machine[];
+  brands: Brand[];
+  goods: Good[];
+  onError: (message: string | null) => void;
+  onAdded: () => Promise<void>;
+}) {
+  const [selectedMachineId, setSelectedMachineId] = useState("");
+  const [brandQuery, setBrandQuery] = useState("");
+  const [brandSlug, setBrandSlug] = useState("");
+  const [manualLane, setManualLane] = useState<string | null>(null);
+  const [price, setPrice] = useState("");
+  const [stock, setStock] = useState("8");
+
+  const machine = machines.length === 1 ? machines[0] : machines.find((item) => String(item.id) === selectedMachineId);
+  const takenLanes = new Set(goods.filter((good) => good.machine_id === machine?.id).map((good) => good.lane));
+  let nextLane = 1;
+  while (takenLanes.has(nextLane)) nextLane += 1;
+  const lane = manualLane ?? (machine ? String(nextLane) : "");
+  const needle = brandQuery.trim().toLowerCase();
+  const shown = brands.filter((brand) => {
+    if (brand.slug === brandSlug) return true;
+    if (!needle) return true;
+    return brand.name.toLowerCase().includes(needle) || brand.category.toLowerCase().includes(needle);
+  });
+  const brand = brands.find((item) => item.slug === brandSlug);
+
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    onError(null);
+    if (!machine || !brand) {
+      onError("Choose a device and a brand.");
+      return;
+    }
+    if (takenLanes.has(Number(lane))) {
+      onError("That lane already has an item. Choose an empty lane.");
+      return;
+    }
+    try {
+      await call("/admin/api/goods", {
+        method: "POST",
+        body: JSON.stringify({
+          machine_id: machine.id,
+          lane: Number(lane),
+          price_minor: Math.round(Number(price) * 100),
+          stock: Number(stock),
+          currency: machine.currency,
+          brand_slug: brand.slug,
+        }),
+      });
+      setBrandSlug("");
+      setBrandQuery("");
+      setPrice("");
+      setManualLane(null);
+      await onAdded();
+    } catch (reason) {
+      onError(reason instanceof Error ? reason.message : "Could not add the item");
+    }
+  }
+
+  return (
+    <form className="mt-4 grid gap-3 rounded-xl bg-[#0b3d6e] p-4" onSubmit={create}>
+      <div>
+        <p className="font-medium">Add an item</p>
+        <p className="text-sm text-[#b8cfe8]">Pick a brand. The lane uses that name and photo.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
         <select
-          className="rounded-lg border border-[#6699cc]/40 bg-[#0b3d6e] px-3 py-2"
-          value={brandSlug}
+          className="rounded-lg border border-[#6699cc]/40 bg-[#002346] px-3 py-2"
+          value={machine?.id ?? ""}
           onChange={(event) => {
-            const slug = event.target.value;
-            setBrandSlug(slug);
-            const brand = brands.find((item) => item.slug === slug);
-            if (brand) setName(brand.name);
+            setSelectedMachineId(event.target.value);
+            setManualLane(null);
           }}
+          required
         >
-          <option value="">Brand</option>
-          {brands.map((brand) => (
-            <option key={brand.slug} value={brand.slug}>
-              {brand.name}
+          <option value="">Device</option>
+          {machines.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.machine_no}
             </option>
           ))}
         </select>
-        {brandSlug ? (
-          <img
-            src={`${apiBase}${brands.find((brand) => brand.slug === brandSlug)?.image_url || ""}`}
-            alt=""
-            className="h-12 w-12 rounded-md bg-[#002346] object-contain"
-          />
+        <input
+          className="w-40 rounded-lg border border-[#6699cc]/40 bg-[#002346] px-3 py-2"
+          placeholder="Find a brand"
+          value={brandQuery}
+          onChange={(event) => setBrandQuery(event.target.value)}
+        />
+        <select
+          className="min-w-48 rounded-lg border border-[#6699cc]/40 bg-[#002346] px-3 py-2"
+          value={brandSlug}
+          onChange={(event) => setBrandSlug(event.target.value)}
+          required
+        >
+          <option value="">Brand</option>
+          {shown.map((item) => (
+            <option key={item.slug} value={item.slug}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+        {brand ? (
+          <img src={`${apiBase}${brand.image_url}`} alt="" className="h-12 w-12 rounded-md bg-[#002346] object-contain" />
         ) : null}
-        <input className="w-20 rounded-lg border border-[#6699cc]/40 bg-[#0b3d6e] px-3 py-2" placeholder="SKU" value={sku} onChange={(event) => setSku(event.target.value)} />
-        <input className="rounded-lg border border-[#6699cc]/40 bg-[#0b3d6e] px-3 py-2" placeholder="Name" value={name} onChange={(event) => setName(event.target.value)} />
-        <input className="w-20 rounded-lg border border-[#6699cc]/40 bg-[#0b3d6e] px-3 py-2" placeholder="Lane" value={lane} onChange={(event) => setLane(event.target.value)} />
-        <input className="w-28 rounded-lg border border-[#6699cc]/40 bg-[#0b3d6e] px-3 py-2" placeholder="Price" value={price} onChange={(event) => setPrice(event.target.value)} />
-        <input className="w-20 rounded-lg border border-[#6699cc]/40 bg-[#0b3d6e] px-3 py-2" placeholder="Stock" value={stock} onChange={(event) => setStock(event.target.value)} />
-        <button className="rounded-lg bg-[#ff6600] text-[#fff4e8] px-4 py-2 text-white" type="submit">
-          Add lane
+        <input
+          className="w-20 rounded-lg border border-[#6699cc]/40 bg-[#002346] px-3 py-2"
+          placeholder="Lane"
+          type="number"
+          min="1"
+          value={lane}
+          onChange={(event) => setManualLane(event.target.value)}
+          required
+        />
+        <input
+          className="w-28 rounded-lg border border-[#6699cc]/40 bg-[#002346] px-3 py-2"
+          placeholder="Price"
+          type="number"
+          min="0.01"
+          step="0.01"
+          value={price}
+          onChange={(event) => setPrice(event.target.value)}
+          required
+        />
+        <input
+          className="w-20 rounded-lg border border-[#6699cc]/40 bg-[#002346] px-3 py-2"
+          placeholder="Stock"
+          type="number"
+          min="0"
+          value={stock}
+          onChange={(event) => setStock(event.target.value)}
+          required
+        />
+        <button className="rounded-lg bg-[#ff6600] px-4 py-2 text-[#fff4e8]" type="submit">
+          Add item
         </button>
-      </form>
-      <GoodsTable goods={goods} onStock={saveStock} />
-    </div>
+      </div>
+    </form>
   );
 }
 
@@ -493,7 +575,7 @@ function BrandsPage({ onError }: { onError: (message: string | null) => void }) 
   return (
     <section>
       <h2 className="text-2xl font-medium">Brands</h2>
-      <p className="mt-2 text-sm text-[#b8cfe8]">Pick a brand when you add a lane. The item keeps that photo.</p>
+      <p className="mt-2 text-sm text-[#b8cfe8]">These are the items you can put in a cabinet. Add one from Goods.</p>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {brands.map((brand) => (
           <article key={brand.slug} className="rounded-xl bg-[#0b3d6e] p-3">
@@ -509,11 +591,19 @@ function BrandsPage({ onError }: { onError: (message: string | null) => void }) 
 
 function GoodsPage({ onError }: { onError: (message: string | null) => void }) {
   const [goods, setGoods] = useState<Good[]>([]);
+  const [machines, setMachines] = useState<Machine[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [emptyOnly, setEmptyOnly] = useState(false);
 
   async function load() {
-    const body = await call<{ data: Good[] }>("/admin/api/goods");
-    setGoods(body.data);
+    const [goodsBody, machineBody, brandBody] = await Promise.all([
+      call<{ data: Good[] }>("/admin/api/goods"),
+      call<{ data: Machine[] }>("/admin/api/machines"),
+      call<{ data: Brand[] }>("/admin/api/brands"),
+    ]);
+    setGoods(goodsBody.data);
+    setMachines(machineBody.data);
+    setBrands(brandBody.data);
   }
 
   useEffect(() => {
@@ -544,6 +634,7 @@ function GoodsPage({ onError }: { onError: (message: string | null) => void }) {
           Empty lanes only
         </label>
       </div>
+      <AddItemForm machines={machines} brands={brands} goods={goods} onError={onError} onAdded={load} />
       <GoodsTable goods={rows} showMachine onStock={(good, stock) => save(good, { stock })} onPrice={(good, price) => save(good, { price_minor: price })} />
     </section>
   );

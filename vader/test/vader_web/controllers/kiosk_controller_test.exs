@@ -1,7 +1,8 @@
 defmodule VaderWeb.KioskControllerTest do
   use VaderWeb.ConnCase, async: false
 
-  alias Vader.{Accounts, Machines, Orders}
+  alias Vader.{Accounts, Machines, Orders, Repo}
+  alias Vader.Machines.Brand
 
   setup do
     {:ok, machine} =
@@ -319,6 +320,37 @@ defmodule VaderWeb.KioskControllerTest do
 
     conn = post(sign_in(conn), "/admin/api/orders/VM-TEST-REFUND/refund")
     assert %{"data" => %{"status" => "refunded"}} = json_response(conn, 200)
+  end
+
+  test "a desk item comes from a brand", %{conn: conn, machine: machine} do
+    {:ok, _} =
+      %Brand{}
+      |> Brand.changeset(%{
+        slug: "coca-cola",
+        name: "Coca-Cola",
+        category: "Drinks",
+        image_url: "/brands/coca-cola.png"
+      })
+      |> Repo.insert()
+
+    conn =
+      post(sign_in(conn), "/admin/api/goods", %{
+        "machine_id" => machine.id,
+        "lane" => "02",
+        "price_minor" => 35_000,
+        "stock" => 4,
+        "currency" => "NGN",
+        "brand_slug" => "coca-cola"
+      })
+
+    assert %{
+             "data" => %{
+               "name" => "Coca-Cola",
+               "id" => "coca-cola-2",
+               "image_url" => "/brands/coca-cola.png",
+               "lane" => 2
+             }
+           } = json_response(conn, 201)
   end
 
   test "the desk switches temperature and humidity for the cabinet", %{conn: conn} do
