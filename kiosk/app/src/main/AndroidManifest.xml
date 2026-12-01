@@ -21,6 +21,40 @@
         android:theme="@style/Theme.Kiosk"
         android:usesCleartextTraffic="true">
 
+        <meta-data
+            android:name="io.sentry.dsn"
+            android:value="https://8db950859e1728e4c3e046f586f6ba56@o4510878360731648.ingest.us.sentry.io/4512519350124544" />
+        <meta-data
+            android:name="io.sentry.environment"
+            android:value="${sentryEnvironment}" />
+        <meta-data
+            android:name="io.sentry.data-collection.user-info"
+            android:value="false" />
+        <meta-data
+            android:name="io.sentry.traces.user-interaction.enable"
+            android:value="true" />
+        <meta-data
+            android:name="io.sentry.traces.sample-rate"
+            android:value="${sentryTracesSampleRate}" />
+        <meta-data
+            android:name="io.sentry.traces.profiling.session-sample-rate"
+            android:value="1.0" />
+        <meta-data
+            android:name="io.sentry.traces.profiling.lifecycle"
+            android:value="trace" />
+        <meta-data
+            android:name="io.sentry.session-replay.on-error-sample-rate"
+            android:value="1.0" />
+        <meta-data
+            android:name="io.sentry.session-replay.session-sample-rate"
+            android:value="0.1" />
+        <meta-data
+            android:name="io.sentry.logs.enabled"
+            android:value="true" />
+        <meta-data
+            android:name="io.sentry.tombstone.enable"
+            android:value="true" />
+
         <activity
             android:name=".KioskActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"

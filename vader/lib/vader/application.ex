@@ -7,6 +7,13 @@ defmodule Vader.Application do
 
   @impl true
   def start(_type, _args) do
+    if Application.get_env(:sentry, :dsn) not in [nil, ""] do
+      OpentelemetryLoggerMetadata.setup()
+      OpentelemetryBandit.setup()
+      OpentelemetryPhoenix.setup(adapter: :bandit)
+      OpentelemetryEcto.setup([:vader, :repo])
+    end
+
     children = [
       VaderWeb.Telemetry,
       Vader.Repo,
