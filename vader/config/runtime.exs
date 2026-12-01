@@ -108,7 +108,7 @@ end
 
 config :vader,
   paystack_secret: System.get_env("PAYSTACK_SECRET_KEY"),
-  public_base_url: System.get_env("PUBLIC_BASE_URL") || "http://127.0.0.1:8080",
+  public_base_url: System.get_env("PUBLIC_BASE_URL") || "https://vader.fly.dev",
   cash_enabled: System.get_env("CASH_ENABLED") in ~w(1 true TRUE yes YES on ON),
   admin_email: System.get_env("ADMIN_EMAIL") || "operator@localhost",
   admin_password: System.get_env("ADMIN_PASSWORD") || "change-me"
@@ -121,10 +121,31 @@ if config_env() == :prod do
       For example: ecto://USER:PASS@HOST/DATABASE
       """
 
-  config :vader, Vader.Repo,
+  fly_db? = String.contains?(database_url, "flympg.net")
+
+  repo_opts = [
     url: database_url,
-    pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
+    pool_size: String.to_integer(System.get_env("POOL_SIZE") || "5"),
     socket_options: if(System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: [])
+  ]
+
+  repo_opts =
+    if fly_db? do
+      Keyword.merge(repo_opts,
+        ssl: [
+          verify: :verify_peer,
+          cacerts: :public_key.cacerts_get(),
+          customize_hostname_check: [
+            match_fun: :public_key.pkix_verify_hostname_match_fun(:https)
+          ]
+        ],
+        max_lifetime: 540_000..600_000
+      )
+    else
+      repo_opts
+    end
+
+  config :vader, Vader.Repo, repo_opts
 
   # The secret key base is used to sign/encrypt cookies and other secrets.
   # A default value is used in config/dev.exs and config/test.exs but you

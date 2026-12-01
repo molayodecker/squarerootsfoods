@@ -14,7 +14,7 @@ mix ecto.setup
 mix phx.server
 ```
 
-Listens on every interface, so a cabinet on the same network can reach this computer. Point the kiosk server field at `http://<this-lan-ip>:8080`.
+The live API is `https://vader.fly.dev`. Point the kiosk server field at that address. Fly already sets `PUBLIC_BASE_URL` to the same host.
 
 A production build is a release, not a Mix checkout:
 
@@ -32,6 +32,6 @@ cd skywalker
 npm run dev
 ```
 
-Open http://127.0.0.1:3000. The seeded operator is `operator@localhost` / `change-me` unless `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set before the seed. Set `PAYSTACK_SECRET_KEY` for live charges. Without it, checkout stays in demo mode. Set `PUBLIC_BASE_URL` to the address a phone can open, the same way as the Python server. `CASH_ENABLED=true` is the cash default until someone saves Settings on the desk. That saved choice wins and does not need a restart.
+Open http://127.0.0.1:3000. Sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. For this project that email is `sales@squarerootsfoods.com`. When those variables are unset, the seed uses `operator@localhost` and `change-me`. Set `PAYSTACK_SECRET_KEY` for live charges. Without it, checkout stays in demo mode. `PUBLIC_BASE_URL` is `https://vader.fly.dev`. `CASH_ENABLED=true` is the cash default until someone saves Settings on the desk. That saved choice wins and does not need a restart. On Fly, set the default with `bin/fly-cash on` or `bin/fly-cash off` after `fly auth login`.
 
 `o.sinsivm.com` is the vendor console. This API does not log into it.

@@ -756,6 +756,7 @@ fun ServiceScreen(model: KioskViewModel, products: List<Product>) {
     var selected by remember { mutableStateOf(products.firstOrNull()?.lane ?: 1) }
     val stock = products.associate { it.lane to it.stock }
     val names = products.associate { it.lane to it.name }
+    val door by model.door.collectAsState()
     Column(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 28.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Service mode", color = Cream, fontSize = 34.sp, fontWeight = FontWeight.Medium, letterSpacing = 34.sp.tight())
@@ -773,7 +774,7 @@ fun ServiceScreen(model: KioskViewModel, products: List<Product>) {
                 R.drawable.ic_thermometer_cold,
                 Modifier.weight(1f),
             )
-            StatusCard("Door", "Closed", "Locked", R.drawable.ic_door, Modifier.weight(1f))
+            StatusCard("Door", door.position(), door.bolt(), R.drawable.ic_door, Modifier.weight(1f))
             StatusCard("Network", "Online", "Heartbeat 12 s ago", R.drawable.ic_wifi_high, Modifier.weight(1f))
             StatusCard("Sales", "Active", "Tap to pause", R.drawable.ic_storefront, Modifier.weight(1f))
         }

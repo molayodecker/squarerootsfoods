@@ -14,7 +14,7 @@ class MachinePrefs(context: Context) {
         set(value) = prefs.edit().putString(KEY_MACHINE, value.trim()).apply()
 
     var serverBase: String
-        get() = prefs.getString(KEY_SERVER, "http://10.0.2.2:8080").orEmpty().trimEnd('/')
+        get() = prefs.getString(KEY_SERVER, "https://vader.fly.dev").orEmpty().trimEnd('/')
         set(value) = prefs.edit().putString(KEY_SERVER, value.trim().trimEnd('/')).apply()
 
     var currency: String

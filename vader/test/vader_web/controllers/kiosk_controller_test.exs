@@ -179,6 +179,33 @@ defmodule VaderWeb.KioskControllerTest do
     assert %{"code" => 0, "data" => %{"id" => id, "turned" => 1, "stuck" => 1, "machine_no" => "VM-TEST", "status" => "draft"}} =
              json_response(conn, 200)
 
+    hardware =
+      post(build_conn(), "/api/app/v1/machine/commission/inventory", %{
+        "machine_no" => "VM-TEST",
+        "board" => "unknown",
+        "rows" => 6,
+        "coils" => 10,
+        "checks" => [],
+        "inventory" => %{"ports" => [%{"path" => "/dev/ttyS1", "present" => true}]}
+      })
+
+    assert %{
+             "code" => 0,
+             "data" => %{
+               "id" => ^id,
+               "board" => "vendele",
+               "baud" => 38400,
+               "rows" => 1,
+               "coils" => 2,
+               "payment_reference" => "VM-TEST-PAY",
+               "payment_status" => "success",
+               "turned" => 1,
+               "stuck" => 1,
+               "status" => "draft",
+               "inventory" => %{"ports" => [%{"path" => "/dev/ttyS1", "present" => true}]}
+             }
+           } = json_response(hardware, 200)
+
     updated =
       post(build_conn(), "/api/app/v1/machine/commission", %{
         "machine_no" => "VM-TEST",
@@ -218,6 +245,63 @@ defmodule VaderWeb.KioskControllerTest do
 
     conn = get(sign_in(build_conn()), "/admin/api/commission")
     assert [%{"payment_status" => "success", "baud" => 38400, "status" => "saved"}] = json_response(conn, 200)["data"]
+  end
+
+  test "an inventory upload creates a draft and drops unsupported hardware", %{conn: conn} do
+    conn =
+      post(conn, "/api/app/v1/machine/commission/inventory", %{
+        "machine_no" => "VM-TEST",
+        "board" => "vendele",
+        "rows" => 6,
+        "coils" => 10,
+        "inventory" => %{
+          "ports" => [
+            %{"path" => "/dev/ttyS1", "present" => true},
+            %{"path" => "/tmp/evil", "present" => true}
+          ],
+          "usb" => [
+            %{
+              "name" => "1-1",
+              "vendor_id" => "1a86",
+              "product_id" => "7523",
+              "product" => "USB Serial",
+              "manufacturer" => "QinHeng"
+            }
+          ],
+          "links" => [
+            %{"transport" => "ethernet", "up" => true, "name" => "eth0"},
+            %{"transport" => "vpn", "up" => true, "name" => "tun0"}
+          ],
+          "door_closed" => true,
+          "door_locked" => false,
+          "switches" => [
+            %{"name" => "door", "state" => "1"},
+            %{"name" => "lock", "state" => "0"}
+          ]
+        }
+      })
+
+    assert %{
+             "code" => 0,
+             "data" => %{
+               "inventory" => %{
+                 "ports" => [%{"path" => "/dev/ttyS1", "present" => true}],
+                 "usb" => [
+                   %{
+                     "name" => "1-1",
+                     "vendor_id" => "1a86",
+                     "product_id" => "7523",
+                     "product" => "USB Serial",
+                     "manufacturer" => "QinHeng"
+                   }
+                 ],
+                 "links" => [%{"transport" => "ethernet", "up" => true, "name" => "eth0"}],
+                 "door_closed" => true,
+                 "door_locked" => false,
+                 "switches" => [%{"name" => "door", "state" => "1"}, %{"name" => "lock", "state" => "0"}]
+               }
+             }
+           } = json_response(conn, 200)
   end
 
   test "a paid order can be refunded from the desk", %{conn: conn, machine: machine} do

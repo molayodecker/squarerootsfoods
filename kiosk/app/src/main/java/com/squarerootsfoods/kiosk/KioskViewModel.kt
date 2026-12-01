@@ -13,7 +13,11 @@ import com.squarerootsfoods.kiosk.InstallNote
 import com.squarerootsfoods.kiosk.InstallStore
 import com.squarerootsfoods.kiosk.update.UpdateInstaller
 import com.squarerootsfoods.kiosk.vend.CabinetClimate
+import com.squarerootsfoods.kiosk.vend.CabinetDoor
+import com.squarerootsfoods.kiosk.vend.CabinetHardware
 import com.squarerootsfoods.kiosk.vend.CabinetPorts
+import com.squarerootsfoods.kiosk.vend.DoorSample
+import com.squarerootsfoods.kiosk.vend.assembleInventory
 import com.squarerootsfoods.kiosk.vend.LaneMap
 import com.squarerootsfoods.kiosk.vend.VendDriver
 import kotlinx.coroutines.Job
@@ -98,11 +102,30 @@ data class VendUi(
     val refundNote: String? = null,
 )
 
+data class DoorUi(
+    val closed: Boolean? = null,
+    val locked: Boolean? = null,
+) {
+    fun position(): String = when (closed) {
+        true -> "Closed"
+        false -> "Open"
+        null -> "No reading"
+    }
+
+    fun bolt(): String = when (locked) {
+        true -> "Locked"
+        false -> "Unlocked"
+        null -> "No reading"
+    }
+}
+
 class KioskViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = MachinePrefs(app)
     private val installStore = InstallStore(app)
     private val api = MachineApi(prefs)
     private val driver = VendDriver()
+    private val doorReader = CabinetDoor(app)
+    private val hardware = CabinetHardware(app, doorReader)
     private var temperatureLocked = false
     private val climateSensor = CabinetClimate(app)
     private var payJob: Job? = null
@@ -153,13 +176,31 @@ class KioskViewModel(app: Application) : AndroidViewModel(app) {
     private val _deliveredCount = MutableStateFlow(0)
     val deliveredCount: StateFlow<Int> = _deliveredCount
 
+    private val _door = MutableStateFlow(DoorUi())
+    val door: StateFlow<DoorUi> = _door
+
     val machineNo: String get() = prefs.machineNo
     val currency: String get() = prefs.currency
     val prefsSnapshot get() = prefs.snapshot()
 
     init {
         if (prefs.setupComplete) reloadGoods()
+        watchDoor()
         watchClimate()
+    }
+
+    private fun watchDoor() {
+        viewModelScope.launch {
+            while (true) {
+                try {
+                    val sample = doorReader.read()
+                    _door.value = DoorUi(sample.closed, sample.locked)
+                } catch (_: Exception) {
+                    // Keep the last reading if a poll fails.
+                }
+                delay(1_000)
+            }
+        }
     }
 
     fun reloadGoods() {
@@ -265,7 +306,7 @@ class KioskViewModel(app: Application) : AndroidViewModel(app) {
         mqttPassword: String,
     ) {
         prefs.machineNo = machineNo.ifBlank { "19265359" }
-        prefs.serverBase = server.ifBlank { "http://10.0.2.2:8080" }
+        prefs.serverBase = server.ifBlank { "https://vader.fly.dev" }
         prefs.currency = currency.ifBlank { "GHS" }
         if (pin.length >= 4) prefs.operatorPin = pin
         prefs.serialDevice = serial
@@ -278,6 +319,7 @@ class KioskViewModel(app: Application) : AndroidViewModel(app) {
         prefs.setupComplete = true
         _screen.value = Screen.Attract
         reloadGoods()
+        publishHardware()
     }
 
     fun startPay(email: String) {
@@ -605,6 +647,7 @@ class KioskViewModel(app: Application) : AndroidViewModel(app) {
             _install.value = (draft ?: InstallUi(serial = prefs.serialDevice, baud = prefs.baudRate, simulate = prefs.simulateVend))
                 .copy(ports = CabinetPorts.survey())
             _screen.value = Screen.Install
+            publishHardware()
         }
     }
 
@@ -614,6 +657,7 @@ class KioskViewModel(app: Application) : AndroidViewModel(app) {
 
     fun editInstallSetup() {
         _install.value = _install.value.copy(phase = "setup", ports = CabinetPorts.survey())
+        publishHardware()
     }
 
     fun prepareCoils(rows: Int, coils: Int, board: String, serial: String, baud: Int, simulate: Boolean) {
@@ -702,15 +746,37 @@ class KioskViewModel(app: Application) : AndroidViewModel(app) {
         scheduleSync(finalize = true)
     }
 
+    private fun publishHardware() {
+        viewModelScope.launch {
+            val inventory = runCatching { hardware.read() }.getOrElse {
+                assembleInventory(
+                    ports = CabinetPorts.survey(),
+                    usb = emptyList(),
+                    links = emptyList(),
+                    switches = emptyMap(),
+                    door = DoorSample(null, null),
+                )
+            }
+            _install.value = _install.value.copy(ports = inventory.ports, inventory = inventory)
+            scheduleSync(finalize = false, hardwareOnly = true)
+        }
+    }
+
     private val syncMutex = Mutex()
 
-    private fun scheduleSync(finalize: Boolean) {
+    private fun scheduleSync(finalize: Boolean, hardwareOnly: Boolean = false) {
         viewModelScope.launch {
             syncMutex.withLock {
                 val state = _install.value
-                if (!finalize && state.phase != "coils") return@withLock
+                if (!finalize && !hardwareOnly && state.phase != "coils") return@withLock
                 try {
-                    api.submitInstall(installPayload(state, finalize))
+                    val payload = installPayload(state, finalize)
+                    if (hardwareOnly) {
+                        if (!state.inventory.ready) return@withLock
+                        api.submitInventory(payload)
+                    } else {
+                        api.submitInstall(payload)
+                    }
                     if (finalize) {
                         _install.value = _install.value.copy(
                             busy = false,
@@ -738,7 +804,7 @@ class KioskViewModel(app: Application) : AndroidViewModel(app) {
                     .put("detail", check.detail),
             )
         }
-        return JSONObject()
+        val payload = JSONObject()
             .put("machine_no", prefs.machineNo)
             .put("name", prefs.machineNo)
             .put("currency", prefs.currency)
@@ -753,6 +819,8 @@ class KioskViewModel(app: Application) : AndroidViewModel(app) {
             .put("payment_status", state.paymentStatus)
             .put("finalize", finalize)
             .put("checks", checks)
+        if (state.inventory.ready) payload.put("inventory", state.inventory.toJson())
+        return payload
     }
 
     private fun persistInstall(note: InstallNote? = null, sync: Boolean = true) {

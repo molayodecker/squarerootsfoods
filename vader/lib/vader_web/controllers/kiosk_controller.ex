@@ -90,7 +90,15 @@ defmodule VaderWeb.KioskController do
   end
 
   def commission(conn, params) do
-    case Commissioning.record(params) do
+    commission_response(conn, Commissioning.record(params))
+  end
+
+  def commission_inventory(conn, params) do
+    commission_response(conn, Commissioning.record_inventory(params))
+  end
+
+  defp commission_response(conn, result) do
+    case result do
       {:ok, report} -> json(conn, %{code: 0, data: Commissioning.json(report)})
       {:error, %Ecto.Changeset{}} -> error(conn, 422, "Could not save the install")
       {:error, message} when is_binary(message) -> error(conn, 400, message)

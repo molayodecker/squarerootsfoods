@@ -13,6 +13,7 @@ defmodule Vader.Commissioning.Report do
     field :payment_reference, :string, default: ""
     field :payment_status, :string, default: ""
     field :status, :string, default: "draft"
+    field :inventory, :map, default: %{}
     belongs_to :machine, Vader.Machines.Machine
     has_many :checks, Vader.Commissioning.LaneCheck
     timestamps(type: :utc_datetime)
@@ -31,7 +32,8 @@ defmodule Vader.Commissioning.Report do
       :payment_lane,
       :payment_reference,
       :payment_status,
-      :status
+      :status,
+      :inventory
     ])
     |> validate_inclusion(:status, ["draft", "saved"])
     |> validate_required([:machine_id, :board, :rows, :coils])

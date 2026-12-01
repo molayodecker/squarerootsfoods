@@ -22,6 +22,7 @@ defmodule VaderWeb.Router do
     get "/v2/appLastedVersion", KioskController, :latest
     post "/v1/machine/appUpgradeResult", KioskController, :upgrade
     post "/v1/machine/commission", KioskController, :commission
+    post "/v1/machine/commission/inventory", KioskController, :commission_inventory
     post "/v1/machine/climate", KioskController, :climate
   end
 

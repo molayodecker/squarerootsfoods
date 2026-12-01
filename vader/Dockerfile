@@ -34,7 +34,7 @@ RUN mix release
 
 FROM ${RUNNER_IMAGE}
 
-RUN apt-get update -y && apt-get install -y libstdc++6 openssl libncurses6 \
+RUN apt-get update -y && apt-get install -y libstdc++6 openssl libncurses6 ca-certificates \
     && apt-get clean && rm -f /var/lib/apt/lists/*_*
 
 WORKDIR /app

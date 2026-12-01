@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.squarerootsfoods.kiosk.InstallUi
 import com.squarerootsfoods.kiosk.KioskViewModel
+import com.squarerootsfoods.kiosk.vend.CabinetInventory
 
 @Composable
 fun InstallScreen(model: KioskViewModel, install: InstallUi) {
@@ -84,6 +85,8 @@ private fun SetupStep(model: KioskViewModel, install: InstallUi) {
             Text(if (port.present) "${port.path}  present" else port.path)
         }
     }
+    HardwareReading(install.inventory)
+    Text("This reading is sent to the desk with the install.", color = Muted, fontSize = 13.sp)
     NumberField("Serial device", serial) { serial = it }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(9600, 19200, 38400, 57600).forEach { rate ->
@@ -161,6 +164,26 @@ private fun CoilStep(model: KioskViewModel, install: InstallUi) {
         colors = ButtonDefaults.buttonColors(containerColor = Surface, contentColor = Cream),
     ) { Text("Save this install to the desk") }
     TextButton(onClick = { model.editInstallSetup() }) { Text("Change rows, port, or baud") }
+}
+
+@Composable
+private fun HardwareReading(inventory: CabinetInventory) {
+    val usb = inventory.usb.joinToString { device ->
+        val label = device.product.ifBlank { device.manufacturer }.ifBlank { device.name }
+        "$label ${device.vendorId}:${device.productId}"
+    }.ifBlank { "none" }
+    val links = inventory.links.joinToString { link ->
+        "${link.transport} ${if (link.up) "up" else "down"} ${link.name}".trim()
+    }.ifBlank { "no link" }
+    val door = listOfNotNull(
+        inventory.doorClosed?.let { if (it) "door closed" else "door open" },
+        inventory.doorLocked?.let { if (it) "locked" else "unlocked" },
+    ).joinToString(", ").ifBlank { "door not reported" }
+    val switches = inventory.switches.joinToString { "${it.name}=${it.state}" }
+    Text("USB: $usb", color = Muted, fontSize = 13.sp)
+    Text("Network: $links", color = Muted, fontSize = 13.sp)
+    Text(door, color = Muted, fontSize = 13.sp)
+    if (switches.isNotEmpty()) Text(switches, color = Muted, fontSize = 13.sp)
 }
 
 @Composable
