@@ -1,10 +1,21 @@
 defmodule VaderWeb.KioskController do
   use VaderWeb, :controller
 
-  alias Vader.{Commissioning, Fleet, Machines, Orders, Paystack}
+  alias Vader.{Commissioning, Fleet, Machines, Orders, Paystack, Settings}
 
   def health(conn, _params) do
-    json(conn, %{ok: true, paystack: not Paystack.demo?()})
+    json(conn, %{
+      ok: true,
+      paystack: not Paystack.demo?(),
+      cash: Vader.cash_enabled?(),
+      temperature: Settings.temperature_enabled?(),
+      humidity: Settings.humidity_enabled?()
+    })
+  end
+
+  def climate(conn, params) do
+    Settings.record_climate(params)
+    json(conn, %{ok: true, data: Settings.status()})
   end
 
   def goods(conn, params) do
@@ -46,6 +57,17 @@ defmodule VaderWeb.KioskController do
     json(conn, %{ok: true})
   end
 
+  def cash(conn, params) do
+    if Vader.cash_enabled?() do
+      case Orders.take_cash(params) do
+        {:ok, body} -> json(conn, body)
+        {:error, status, message} -> error(conn, status, message)
+      end
+    else
+      error(conn, 404, "Cash is not enabled")
+    end
+  end
+
   def deliver(conn, params) do
     machine = Machines.get_by_no(params["machine_no"])
     order = Orders.get_by_reference(params["reference"] || "")
@@ -68,7 +90,15 @@ defmodule VaderWeb.KioskController do
   end
 
   def commission(conn, params) do
-    case Commissioning.record(params) do
+    commission_response(conn, Commissioning.record(params))
+  end
+
+  def commission_inventory(conn, params) do
+    commission_response(conn, Commissioning.record_inventory(params))
+  end
+
+  defp commission_response(conn, result) do
+    case result do
       {:ok, report} -> json(conn, %{code: 0, data: Commissioning.json(report)})
       {:error, %Ecto.Changeset{}} -> error(conn, 422, "Could not save the install")
       {:error, message} when is_binary(message) -> error(conn, 400, message)

@@ -24,11 +24,15 @@ esac
 
 app="${2:-${FLY_APP:-vader}}"
 
-if ! command -v fly >/dev/null 2>&1 && ! command -v flyctl >/dev/null 2>&1; then
+if command -v fly >/dev/null 2>&1; then
+  fly_cli=fly
+elif command -v flyctl >/dev/null 2>&1; then
+  fly_cli=flyctl
+else
   echo "Install flyctl and run fly auth login first." >&2
   exit 1
 fi
 
-fly secrets set "CASH_ENABLED=${secret}" --app "$app"
+"$fly_cli" secrets set "CASH_ENABLED=${secret}" --app "$app"
 echo "CASH_ENABLED=${secret} is set on ${app}. Fly restarts the machine to load it."
 echo "Open Settings on the desk to turn cash on or off after that without another restart."

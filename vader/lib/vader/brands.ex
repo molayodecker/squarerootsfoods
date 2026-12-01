@@ -86,9 +86,9 @@ defmodule Vader.Brands do
         attrs
 
       _ ->
-        case value(attrs, "lane") do
-          lane when lane in [nil, ""] -> attrs
-          lane -> put_value(attrs, "sku", "#{brand.slug}-#{lane}")
+        case Ecto.Type.cast(:integer, value(attrs, "lane")) do
+          {:ok, lane} when is_integer(lane) and lane > 0 -> put_value(attrs, "sku", "#{brand.slug}-#{lane}")
+          _ -> attrs
         end
     end
   end
