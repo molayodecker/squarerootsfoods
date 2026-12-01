@@ -130,6 +130,10 @@ class MachineApi(private val prefs: MachinePrefs) {
         post("/api/app/v1/machine/commission", payload)
     }
 
+    suspend fun submitInventory(payload: JSONObject): JSONObject = withContext(Dispatchers.IO) {
+        post("/api/app/v1/machine/commission/inventory", payload)
+    }
+
     suspend fun reportUpgrade(
         number: String,
         beforeVersion: String,

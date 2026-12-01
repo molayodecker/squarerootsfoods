@@ -656,19 +656,25 @@ class KioskViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             _install.value = _install.value.copy(ports = inventory.ports, inventory = inventory)
-            scheduleSync(finalize = false, hardware = true)
+            scheduleSync(finalize = false, hardwareOnly = true)
         }
     }
 
     private val syncMutex = Mutex()
 
-    private fun scheduleSync(finalize: Boolean, hardware: Boolean = false) {
+    private fun scheduleSync(finalize: Boolean, hardwareOnly: Boolean = false) {
         viewModelScope.launch {
             syncMutex.withLock {
                 val state = _install.value
-                if (!finalize && !hardware && state.phase != "coils") return@withLock
+                if (!finalize && !hardwareOnly && state.phase != "coils") return@withLock
                 try {
-                    api.submitInstall(installPayload(state, finalize))
+                    val payload = installPayload(state, finalize)
+                    if (hardwareOnly) {
+                        if (!state.inventory.ready) return@withLock
+                        api.submitInventory(payload)
+                    } else {
+                        api.submitInstall(payload)
+                    }
                     if (finalize) {
                         _install.value = _install.value.copy(
                             busy = false,

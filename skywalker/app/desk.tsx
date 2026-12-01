@@ -86,7 +86,7 @@ type InstallReport = {
   empty: number;
   untested: number;
   checks: CoilCheck[];
-  inventory?: CabinetInventory;
+  inventory?: Partial<CabinetInventory>;
   inserted_at: string;
 };
 
@@ -755,8 +755,13 @@ function InstallPage({ onError }: { onError: (message: string | null) => void })
   );
 }
 
-function CabinetReading({ inventory }: { inventory?: CabinetInventory }) {
-  if (!inventory) return null;
+function CabinetReading({ inventory }: { inventory?: Partial<CabinetInventory> }) {
+  if (
+    !Array.isArray(inventory?.ports) ||
+    !Array.isArray(inventory.usb) ||
+    !Array.isArray(inventory.links) ||
+    !Array.isArray(inventory.switches)
+  ) return null;
   const present = inventory.ports.filter((port) => port.present).map((port) => port.path);
   const usb = inventory.usb.map((device) => device.product || device.manufacturer || device.name).filter(Boolean);
   const links = inventory.links.map((link) => `${link.transport} ${link.up ? "up" : "down"}${link.name ? ` ${link.name}` : ""}`);

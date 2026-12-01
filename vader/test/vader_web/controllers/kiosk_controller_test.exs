@@ -96,6 +96,33 @@ defmodule VaderWeb.KioskControllerTest do
     assert %{"code" => 0, "data" => %{"id" => id, "turned" => 1, "stuck" => 1, "machine_no" => "VM-TEST", "status" => "draft"}} =
              json_response(conn, 200)
 
+    hardware =
+      post(build_conn(), "/api/app/v1/machine/commission/inventory", %{
+        "machine_no" => "VM-TEST",
+        "board" => "unknown",
+        "rows" => 6,
+        "coils" => 10,
+        "checks" => [],
+        "inventory" => %{"ports" => [%{"path" => "/dev/ttyS1", "present" => true}]}
+      })
+
+    assert %{
+             "code" => 0,
+             "data" => %{
+               "id" => ^id,
+               "board" => "vendele",
+               "baud" => 38400,
+               "rows" => 1,
+               "coils" => 2,
+               "payment_reference" => "VM-TEST-PAY",
+               "payment_status" => "success",
+               "turned" => 1,
+               "stuck" => 1,
+               "status" => "draft",
+               "inventory" => %{"ports" => [%{"path" => "/dev/ttyS1", "present" => true}]}
+             }
+           } = json_response(hardware, 200)
+
     updated =
       post(build_conn(), "/api/app/v1/machine/commission", %{
         "machine_no" => "VM-TEST",
@@ -137,9 +164,9 @@ defmodule VaderWeb.KioskControllerTest do
     assert [%{"payment_status" => "success", "baud" => 38400, "status" => "saved"}] = json_response(conn, 200)["data"]
   end
 
-  test "a cabinet report keeps the hardware reading and drops anything else", %{conn: conn} do
+  test "an inventory upload creates a draft and drops unsupported hardware", %{conn: conn} do
     conn =
-      post(conn, "/api/app/v1/machine/commission", %{
+      post(conn, "/api/app/v1/machine/commission/inventory", %{
         "machine_no" => "VM-TEST",
         "board" => "vendele",
         "rows" => 6,
