@@ -6,7 +6,6 @@ Sentry.init({
   tracesSampleRate: process.env.NODE_ENV === "development" ? 1.0 : 0.1,
   integrations: [
     Sentry.replayIntegration(),
-    Sentry.feedbackIntegration({ colorScheme: "system" }),
     Sentry.consoleLoggingIntegration({ levels: ["error", "warn"] }),
   ],
   replaysSessionSampleRate: 0.1,

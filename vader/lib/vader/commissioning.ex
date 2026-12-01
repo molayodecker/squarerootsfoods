@@ -6,62 +6,91 @@ defmodule Vader.Commissioning do
   def record(params) when is_map(params) do
     Repo.transaction(fn ->
       machine = ensure_machine(params)
-      checks = normalize_checks(params["checks"])
+      lock_machine(machine)
+      record_report(machine, open_draft(machine.id), params)
+    end)
+  end
 
-      if checks == :too_many do
-        Repo.rollback("Too many lanes")
+  def record_inventory(%{"inventory" => inventory} = params) when is_map(inventory) do
+    Repo.transaction(fn ->
+      machine = ensure_machine(params)
+      lock_machine(machine)
+
+      case open_draft(machine.id) do
+        nil ->
+          record_report(machine, nil, Map.drop(params, ["checks", "finalize"]))
+
+        draft ->
+          case draft |> Report.changeset(%{inventory: normalize_inventory(inventory)}) |> Repo.update() do
+            {:ok, report} -> Repo.preload(report, [:machine, :checks])
+            {:error, changeset} -> Repo.rollback(changeset)
+          end
+      end
+    end)
+  end
+
+  def record_inventory(_params), do: {:error, "inventory is required"}
+
+  defp lock_machine(machine) do
+    Repo.one!(from m in Machines.Machine, where: m.id == ^machine.id, select: m.id, lock: "FOR UPDATE")
+  end
+
+  defp record_report(machine, draft, params) do
+    checks = normalize_checks(params["checks"])
+
+    if checks == :too_many do
+      Repo.rollback("Too many lanes")
+    end
+
+    finalize = params["finalize"] in [true, "true"]
+
+    attrs = %{
+      machine_id: machine.id,
+      board: board(params["board"]),
+      serial_device: text(params["serial_device"]),
+      baud: int(params["baud"], 9600),
+      rows: int(params["rows"]),
+      coils: int(params["coils"]),
+      simulate: params["simulate"] in [true, "true", 1],
+      payment_lane: int(params["payment_lane"]),
+      payment_reference: text(params["payment_reference"]),
+      payment_status: text(params["payment_status"]),
+      status: if(finalize, do: "saved", else: "draft")
+    }
+
+    attrs =
+      if Map.has_key?(params, "inventory") do
+        Map.put(attrs, :inventory, normalize_inventory(params["inventory"]))
+      else
+        attrs
       end
 
-      finalize = params["finalize"] in [true, "true"]
+    report =
+      case draft do
+        nil ->
+          case %Report{} |> Report.changeset(attrs) |> Repo.insert() do
+            {:ok, report} -> report
+            {:error, changeset} -> Repo.rollback(changeset)
+          end
 
-      attrs = %{
-        machine_id: machine.id,
-        board: board(params["board"]),
-        serial_device: text(params["serial_device"]),
-        baud: int(params["baud"], 9600),
-        rows: int(params["rows"]),
-        coils: int(params["coils"]),
-        simulate: params["simulate"] in [true, "true", 1],
-        payment_lane: int(params["payment_lane"]),
-        payment_reference: text(params["payment_reference"]),
-        payment_status: text(params["payment_status"]),
-        status: if(finalize, do: "saved", else: "draft")
-      }
+        draft ->
+          case draft |> Report.changeset(attrs) |> Repo.update() do
+            {:ok, report} ->
+              Repo.delete_all(from c in LaneCheck, where: c.report_id == ^report.id)
+              report
 
-      attrs =
-        if Map.has_key?(params, "inventory") do
-          Map.put(attrs, :inventory, normalize_inventory(params["inventory"]))
-        else
-          attrs
-        end
+            {:error, changeset} ->
+              Repo.rollback(changeset)
+          end
+      end
 
-      report =
-        case open_draft(machine.id) do
-          nil ->
-            case %Report{} |> Report.changeset(attrs) |> Repo.insert() do
-              {:ok, report} -> report
-              {:error, changeset} -> Repo.rollback(changeset)
-            end
-
-          draft ->
-            case draft |> Report.changeset(attrs) |> Repo.update() do
-              {:ok, report} ->
-                Repo.delete_all(from c in LaneCheck, where: c.report_id == ^report.id)
-                report
-
-              {:error, changeset} ->
-                Repo.rollback(changeset)
-            end
-        end
-
-      Enum.each(checks, fn check ->
-        %LaneCheck{}
-        |> LaneCheck.changeset(Map.put(check, :report_id, report.id))
-        |> Repo.insert!()
-      end)
-
-      Repo.preload(report, [:machine, :checks], force: true)
+    Enum.each(checks, fn check ->
+      %LaneCheck{}
+      |> LaneCheck.changeset(Map.put(check, :report_id, report.id))
+      |> Repo.insert!()
     end)
+
+    Repo.preload(report, [:machine, :checks], force: true)
   end
 
   defp open_draft(machine_id) do

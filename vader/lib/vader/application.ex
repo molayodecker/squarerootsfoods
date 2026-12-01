@@ -11,7 +11,7 @@ defmodule Vader.Application do
       OpentelemetryLoggerMetadata.setup()
       OpentelemetryBandit.setup()
       OpentelemetryPhoenix.setup(adapter: :bandit)
-      OpentelemetryEcto.setup([:vader, :repo], db_statement: :enabled)
+      OpentelemetryEcto.setup([:vader, :repo])
     end
 
     children = [
